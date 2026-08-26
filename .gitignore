@@ -1,0 +1,19 @@
+# Local, environment-specific files that should never be committed
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Test artefacts / reports
+api-tests/report.html
+ui-tests/auth_state.json
+ui-tests/test-results/
+ui-tests/playwright-report/
+**/.pytest_cache/
+
+# Secrets - real .env files are local only; only *.env.example is tracked
+**/.env
+
+# InvenTree persistent data volume (Docker)
+deployment/inventree-data/

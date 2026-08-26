@@ -1,0 +1,9 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "pytest": true,
+        "/^cd /d c:\\\\Case_Study_04\\\\api-tests ; python -m pytest --collect-only -q$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

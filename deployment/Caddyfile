@@ -1,0 +1,59 @@
+# Caddyfile for the local InvenTree QA test instance
+# Env vars used:
+# - INVENTREE_SITE_URL: upstream URL of the InvenTree site
+# - INVENTREE_SERVER: internal URL of the InvenTree server container
+# Ref: https://caddyserver.com/docs/caddyfile
+
+(log_common) {
+	log {
+		output file /var/log/caddy/{args[0]}.access.log
+	}
+}
+
+(cors-headers) {
+	header Allow GET,HEAD,OPTIONS
+	header Access-Control-Allow-Origin *
+	header Access-Control-Allow-Methods GET,HEAD,OPTIONS
+	header Access-Control-Allow-Headers Authorization,Content-Type,User-Agent,traceparent
+
+	@cors_preflight{args[0]} method OPTIONS
+
+	handle @cors_preflight{args[0]} {
+		respond "" 204
+	}
+}
+
+{$INVENTREE_SITE_URL:"http://, https://"} {
+	import log_common inventree
+
+	encode gzip
+
+	request_body {
+		max_size 100MB
+	}
+
+	# Static files
+	handle_path /static/* {
+		import cors-headers static
+
+		root * /var/www/static
+		file_server
+	}
+
+	# Media files (authenticated download only)
+	handle_path /media/* {
+		import cors-headers media
+
+		root * /var/www/media
+		file_server
+
+		header Content-Disposition attachment
+
+		forward_auth {$INVENTREE_SERVER:"http://inventree-server:8000"} {
+			uri /auth/
+		}
+	}
+
+	# Everything else -> InvenTree server
+	reverse_proxy {$INVENTREE_SERVER:"http://inventree-server:8000"}
+}

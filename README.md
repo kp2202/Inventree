@@ -95,6 +95,79 @@ agent-generated code that required manual fixes". In summary:
 7. **Session/login reuse** — UI suite switched from logging in via the UI on every test to
    a single session-scoped login with `storage_state` reuse.
 
+## AI Validation Strategy
+
+Everything in this repo was AI-generated first, then verified — never trusted blindly. The
+validation approach differs depending on what is being validated:
+
+### 1. Validating AI-generated test cases (manual, `test_cases/`)
+
+- **Coverage cross-check against source of truth**: every UI test case was checked against
+  the actual InvenTree Parts UI (rendered from live Docker instance, not assumptions), and
+  every API test case against the live OpenAPI schema pulled from the running instance
+  (`GET /api/schema/`), not from memory or generic REST conventions.
+- **Traceability review**: each test case reviewed for a clear precondition → action →
+  expected result, rejecting vague or untestable cases the agent sometimes produced.
+- **Duplicate/overlap pruning**: agent-generated lists tend to have near-duplicate cases
+  differing only in wording — merged/removed during review.
+- **Negative-case sanity check**: verified that "expected" error codes/messages the agent
+  guessed (e.g. validation error shapes) matched what the live API actually returns, not a
+  plausible-sounding invented response.
+
+### 2. Validating AI-generated code (`api-tests/`, `ui-tests/`, `deployment/`)
+
+- **Never trust green tests alone — run against a real instance.** All automation is
+  executed against an actual local InvenTree Docker deployment
+  ([deployment/](deployment/)), not mocks, so passing tests reflect real behaviour.
+- **Deliberately break things to check the test actually tests something**: e.g. temporarily
+  reverting an assertion or pointing at a bad endpoint to confirm the test fails as
+  expected (mutation-style sanity check) before trusting a green run.
+- **Diff against real API/DOM behaviour, not the agent's explanation**: several
+  agent-authored assertions were factually wrong about how InvenTree behaves and were only
+  caught by inspecting real responses/DOM — see "What was manually fixed after agent
+  generation" above (pagination envelope shape, category delete re-parenting vs cascade,
+  IPN uniqueness setting, token endpoint path). This is the single biggest lesson: AI is
+  confident and plausible-sounding even when wrong, so empirical verification against the
+  live system is mandatory, not optional.
+- **Security/OWASP review pass**: agent-generated code was scanned for hardcoded secrets,
+  credentials, or tokens (found and fixed — moved to env-var-driven `config.py`), unsafe
+  use of `eval`/dynamic execution, and SQL/command injection patterns (none applicable here
+  since all I/O is via the InvenTree REST API, not raw SQL).
+- **Static checks**: `pytest.ini` markers and fixtures reviewed for correct teardown (e.g.
+  ensuring cleanup fixtures actually delete created test data, since a subtle bug — missing
+  DELETE request body — caused silent no-op cleanup and DB bloat across runs, see
+  [/memories/repo](/memories/repo) notes) and no test-order dependencies.
+- **Locator resilience review (UI)**: agent-generated Playwright locators were checked for
+  brittleness (CSS nth-child, absolute XPath) and replaced with accessibility-based
+  locators (`get_by_role`, `get_by_label`, `aria-label`) that survive minor DOM/markup
+  changes.
+- **Flake detection**: automation suites re-run multiple times (not just once) to catch
+  timing-dependent flakiness the agent's `wait_for_timeout` sleeps or non-idempotent
+  fixtures could introduce; replaced with Playwright's auto-waiting `expect()` and
+  unique-per-run test data (e.g. `unique_name` fixture) to avoid collisions.
+
+### 3. Validating the AI agent itself (process-level)
+
+- **Prompt-and-review artifact trail**: every prompt given to the agent, and a record of
+  what it got wrong and how it was corrected, is kept in
+  [agent_artifacts/prompts/](agent_artifacts/prompts/) — this makes the agent's failure
+  modes auditable rather than invisible, and is itself the primary validation artifact for
+  "is this agent reliable for this class of task".
+- **Human-in-the-loop gating**: the agent was never allowed to deploy, delete data, or push
+  changes autonomously — destructive actions (DB resets, deletions, force pushes) required
+  explicit human confirmation before execution.
+- **Incremental, re-verifiable steps**: work was driven in small phases (requirements → test
+  cases → automation → deployment) with a review checkpoint between each, rather than one
+  large ungoverned generation pass, so errors were caught close to their source instead of
+  compounding.
+- **Reproducibility check**: the same prompts were usable to regenerate similar output on
+  a fresh run, confirming the agent's output wasn't a one-off lucky result but a repeatable
+  process — a key signal for trusting the agent for future iterations of this workflow.
+- **Known-limitation tracking**: recurring agent mistakes (e.g. guessing endpoint paths
+  instead of checking the schema, assuming REST conventions that don't match InvenTree's
+  actual behaviour, brittle UI locators) are documented so future runs of the same agent
+  can be prompted to specifically avoid them.
+
 ## Video recording
 
 Not included in this repository — record a screen capture separately showing:

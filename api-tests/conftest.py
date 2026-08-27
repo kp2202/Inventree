@@ -54,22 +54,53 @@ def base_url() -> str:
 
 
 @pytest.fixture()
-def readonly_session() -> Iterator[requests.Session]:
+def readonly_session(
+    api_session: requests.Session, base_url: str, unique_name: str
+) -> Iterator[requests.Session]:
     """A session for a lower-privileged user, used for permission/security tests.
 
-    Skips the test automatically if no read-only user is configured.
+    Uses configured credentials when available; otherwise provisions a disposable
+    non-staff user through the admin API.
     """
-    if not settings.readonly_user or not settings.readonly_password:
-        pytest.skip(
-            "INVENTREE_READONLY_USER / INVENTREE_READONLY_PASSWORD not configured"
+    provisioned_user = None
+    if settings.readonly_user and settings.readonly_password:
+        username = settings.readonly_user
+        password = settings.readonly_password
+    else:
+        username = f"qa_readonly_{unique_name}"
+        password = f"QaReadOnly-{unique_name}!"
+        user_resp = api_session.post(
+            f"{base_url}/user/",
+            json={
+                "username": username,
+                "first_name": "QA",
+                "last_name": "Read Only",
+                "email": f"{username}@example.com",
+            },
+            timeout=10,
         )
-    token = _token_for(settings.readonly_user, settings.readonly_password)
+        user_resp.raise_for_status()
+        provisioned_user = user_resp.json()
+        password_resp = api_session.put(
+            f"{base_url}/user/{provisioned_user['pk']}/set-password/",
+            json={"password": password, "override_warning": True},
+            timeout=10,
+        )
+        password_resp.raise_for_status()
+
+    token = _token_for(username, password)
     session = requests.Session()
     session.headers.update(
         {"Authorization": f"Token {token}", "Accept": "application/json"}
     )
-    yield session
-    session.close()
+    try:
+        yield session
+    finally:
+        session.close()
+        if provisioned_user:
+            api_session.delete(
+                f"{base_url}/user/{provisioned_user['pk']}/", timeout=10
+            )
 
 
 @pytest.fixture()

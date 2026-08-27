@@ -117,6 +117,28 @@ Verified with two consecutive full runs: **65 passed, 1 skipped** both times, an
 second run — confirming cleanup is now fully idempotent and no longer leaks data into the
 shared instance.
 
-UI automation (`ui-tests/`) has not yet been run against the live instance in this session —
-that remains the next validation step if required.
+## Resumed session — UI suite reconciled against live instance
+
+The UI suite was run against the live Docker InvenTree instance and initially failed due to
+locator drift in the current Mantine-based UI, not because the business workflows were
+invalid. The generated page objects assumed several visible labels that the live UI exposes
+as aria-labels instead. Fixed the page objects to use the current accessible labels for:
+
+- Create-part category selection (`tree-field-category`)
+- Part list/detail matching where cells include thumbnail text
+- Part actions menu (`action-menu-part-actions`) and delete confirmation
+- Parameter creation (`action-menu-add-parameters`, `related-field-template`, `text-field-data`)
+- Stock creation (`action-button-add-stock-item`, `tree-field-location`, `number-field-quantity`)
+- Category detail navigation (`panel-tabs-partcategory` -> `Parts` tab)
+
+One workflow correction was also required: the live UI disables part deletion while a part is
+active, matching the API behaviour. The CRUD UI test now deactivates the part during the edit
+step before deleting it.
+
+Validation result: full UI suite passed with **7 passed** using:
+
+```powershell
+cd C:\Case_Study_04\ui-tests
+..\.venv\Scripts\python.exe -m pytest -rs
+```
 

@@ -17,9 +17,14 @@ class PartCreateForm:
         return self
 
     def select_category(self, category_name: str) -> "PartCreateForm":
-        category_field = self.page.get_by_label("Category", exact=False)
+        dialog = self.page.get_by_role("dialog")
+        category_field = dialog.get_by_role("textbox", name="tree-field-category", exact=True)
         category_field.click()
-        self.page.get_by_role("option", name=category_name, exact=False).click()
+        category_field.fill(category_name)
+
+        option = self.page.get_by_role("option", name=category_name, exact=False)
+        expect(option).to_be_visible(timeout=10000)
+        option.click()
         return self
 
     def fill_ipn(self, ipn: str) -> "PartCreateForm":

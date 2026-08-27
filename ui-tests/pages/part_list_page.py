@@ -33,10 +33,10 @@ class PartListPage:
         search_box.press("Enter")
 
     def expect_part_visible(self, name: str) -> None:
-        expect(self.page.get_by_role("cell", name=name, exact=True)).to_be_visible(timeout=10000)
+        expect(self.page.get_by_role("cell", name=name, exact=False)).to_be_visible(timeout=10000)
 
     def expect_part_not_visible(self, name: str) -> None:
         expect(self.page.get_by_role("cell", name=name, exact=True)).to_have_count(0)
 
     def open_part(self, name: str) -> None:
-        self.page.get_by_role("cell", name=name, exact=True).click()
+        self.page.get_by_role("cell", name=name, exact=False).click()

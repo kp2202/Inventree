@@ -36,6 +36,7 @@ def test_create_view_edit_delete_part(page: Page, base_url: str, unique_name: st
     detail.expect_name(part_name)
     detail.edit_part()
     page.get_by_label("Name", exact=False).fill(renamed)
+    page.get_by_label("Active", exact=False).click()
     page.get_by_role("button", name="Submit", exact=False).click()
     detail.expect_name(renamed)
 
